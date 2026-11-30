@@ -1,6 +1,6 @@
-# 量价观察台
+# 股票监测 · 量价观察台
 
-面向 A 股投资者的通达信本地看盘助手。决策页优先展示中长线趋势和外盘风险。详细分析可以核对 K 线、浪型确认日期、四度空间 TPO 和策略条件。
+面向 A 股投资者的本地股票监测与决策辅助工具，支持通达信行情与外盘风险观察。决策页优先展示中长线趋势和外盘风险。详细分析可以核对 K 线、浪型确认日期、四度空间 TPO 和策略条件。
 
 ## 功能
 
@@ -15,8 +15,8 @@
 需要 Windows、Python 3.10 或以上。通达信安装目录可用环境变量指定。默认路径为 `C:\new_tdx`。
 
 ```powershell
-git clone https://github.com/wangfd2012/tdx-market-desk.git
-cd tdx-market-desk
+git clone https://github.com/wangfd2012/stock-monitor.git
+cd stock-monitor
 python -m pip install -r requirements.txt
 $env:MARKET_DESK_TDX = 'C:\new_tdx'
 python server.py --open
