@@ -1,0 +1,12 @@
+/data/
+.env*
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.day
+*.lc1
+*.lc5
+*.blk
+.vscode/
+.idea/

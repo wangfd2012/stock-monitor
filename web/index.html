@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>量价观察台</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="frame mast-inner">
+      <a class="brand" href="#decision"><img src="/mark.svg" alt="" width="35" height="35"><span>量价观察台<small>通达信伴侣</small></span></a>
+      <nav id="main-nav" aria-label="页面导航">
+        <a href="#decision" aria-current="page">决策</a>
+        <a href="#analysis">详细分析</a>
+        <a href="#overnight">T+1 计划</a>
+        <a href="#research">IVP 与 AI 研判</a>
+      </nav>
+      <div id="connection" class="connection pending" role="status"><span class="dot"></span><span id="connection-label">连接数据源</span></div>
+    </div>
+  </header>
+  <main class="frame" id="top">
+    <section class="toolbar" aria-label="证券与周期">
+      <form id="symbol-form" autocomplete="off">
+        <label class="sr-only" for="symbol">证券代码</label>
+        <input id="symbol" list="watchlist" type="search" inputmode="search" maxlength="12" placeholder="证券代码" value="600000">
+        <datalist id="watchlist"></datalist>
+        <button class="primary" type="submit">查看</button>
+        <select id="favorites" aria-label="自选股"><option value="">自选股</option></select>
+        <button id="favorite-add" class="soft" type="button" title="将输入框的代码保存到我的自选">加入自选</button>
+        <button id="favorite-remove" class="soft" type="button" title="从我的自选移除当前证券" hidden>移除</button>
+      </form>
+      <div class="segments" id="periods" aria-label="K 线周期">
+        <button data-period="day" aria-pressed="true">日线</button>
+        <button data-period="week" aria-pressed="false">周线</button>
+        <button data-period="month" aria-pressed="false">月线</button>
+        <button data-period="1m" aria-pressed="false">1分</button>
+        <button data-period="5m" aria-pressed="false">5分</button>
+        <button data-period="15m" aria-pressed="false">15分</button>
+        <button data-period="30m" aria-pressed="false">30分</button>
+        <button data-period="60m" aria-pressed="false">60分</button>
+      </div>
+      <div class="refresh-controls">
+        <label class="sr-only" for="source-mode">数据来源</label>
+        <select id="source-mode" title="数据来源">
+          <option value="tdx">通达信</option>
+          <option value="mixed">公开补充</option>
+        </select>
+        <label class="switch"><input id="auto" type="checkbox" checked><span>自动刷新</span></label>
+        <button id="refresh" class="soft" type="button">刷新</button>
+      </div>
+    </section>
+    <div class="watchlist-status" id="watchlist-status" role="status"></div>
+    <div class="message" id="message" role="status" hidden></div>
+
+    <section class="card hero" id="quote-summary" aria-label="最新行情">
+      <div class="security">
+        <div class="security-id"><h1 id="name">—</h1><span id="code" class="badge">600000.SH</span></div>
+        <div class="quote"><strong id="price">—</strong><span id="change" class="change">—</span></div>
+        <p id="quote-note" class="muted">正在读取最新可用行情</p>
+      </div>
+      <div class="headline-stats">
+        <div><span>当日成交额</span><strong id="amount">—</strong><small id="amount-note">按行情日期</small></div>
+        <div><span>同一时段量比</span><strong id="volume-ratio">—</strong><small id="volume-note">以已结束的分时 K 线比较</small></div>
+        <div><span>日内成交均价</span><strong id="vwap">—</strong><small id="vwap-note">成交额 ÷ 成交量</small></div>
+      </div>
+      <div class="funds-compare" id="quote-funds" aria-label="资金与上一交易日对比" hidden>
+        <div><h2>与上一交易日对比</h2><small id="funds-dates">等待可比较行情</small><a class="text-link" href="#direction-funds">查看买卖量 ↓</a></div>
+        <div><span>成交额</span><strong id="funds-amount">—</strong><small id="funds-amount-change"></small></div>
+        <div><span>成交量</span><strong id="funds-volume">—</strong><small id="funds-volume-change"></small></div>
+      </div>
+    </section>
+
+    <section id="decision" data-view="decision" aria-labelledby="quick-title">
+      <dl class="decision-timing" aria-label="决策数据时点">
+        <div><dt>最近检查</dt><dd id="decision-checked">—</dd></div>
+        <div><dt>报价时间</dt><dd id="decision-quote-time">—</dd></div>
+        <div><dt>策略时点</dt><dd id="decision-signal-time">—</dd></div>
+        <div><dt>个股分时来源</dt><dd id="decision-minute-source">—</dd></div>
+      </dl>
+      <article class="card position-quick" id="position-quick">
+        <div class="card-head"><div><h2 id="quick-title">中长线决策</h2><p id="position-quick-asof" class="muted"></p></div><a class="text-link" href="#position-analysis">查看浪型与依据</a></div>
+        <div class="position-quick-body">
+          <div class="position-conclusion">
+            <p id="position-quick-action" class="position-action" role="status">等待已收日线</p>
+            <p id="position-quick-reason"></p>
+          </div>
+          <dl id="position-quick-horizons" class="position-horizons" aria-label="3、6、12 个月收盘趋势"></dl>
+          <p id="position-quick-week" class="position-checkpoint"></p>
+          <p id="position-overseas-check" class="position-checkpoint overseas-caution"></p>
+          <p id="position-quick-behavior" class="position-behavior"></p>
+        </div>
+      </article>
+      <section class="card overseas-quick" aria-labelledby="overseas-quick-title">
+        <div class="card-head"><h2 id="overseas-quick-title">恐慌指数与外盘</h2><a class="text-link" href="#overseas-risk">查看风险依据</a></div>
+        <div class="overseas-body">
+          <p class="overseas-label" id="overseas-quick-label" role="status"></p>
+          <div id="overseas-quick-advice" class="overseas-advice" hidden>
+            <strong id="overseas-quick-action" role="status"></strong>
+            <p id="overseas-quick-action-note"></p><small id="overseas-quick-action-data"></small>
+          </div>
+          <p class="vix-marker" id="overseas-quick-marker"></p>
+          <dl id="overseas-quick-values" class="position-horizons"></dl>
+          <p class="muted" id="overseas-quick-note"></p>
+          <label class="check overseas-enable"><input id="overseas-quick-toggle" type="checkbox"> 外盘公开收盘</label>
+        </div>
+      </section>
+      <details class="intraday-support">
+        <summary>盘中辅助 · 三套策略与 T+1 观察线</summary>
+        <div class="quick-grid">
+        <article class="card quick-card">
+          <div class="card-head"><h2>自定义策略</h2><a class="text-link" href="#buy-signal">查看判断依据</a></div>
+          <p id="quick-signal" class="quick-signal" role="status">等待行情数据</p>
+          <p id="quick-reason" class="muted quick-reason"></p>
+        </article>
+        <article class="card quick-card">
+          <div class="card-head"><h2>趋势延续</h2><a class="text-link" href="#quant-strategies">查看判断依据</a></div>
+          <p id="quick-trend-signal" class="quick-signal" role="status">等待行情数据</p>
+          <p id="quick-trend-reason" class="muted quick-reason"></p>
+        </article>
+        <article class="card quick-card">
+          <div class="card-head"><h2>超跌反弹</h2><a class="text-link" href="#quant-strategies">查看判断依据</a></div>
+          <p id="quick-reversal-signal" class="quick-signal" role="status">等待行情数据</p>
+          <p id="quick-reversal-reason" class="muted quick-reason"></p>
+        </article>
+        <article class="card quick-card quick-plan">
+          <div class="card-head"><h2>交易观察线</h2><a class="text-link" href="#overnight">T+1 计划</a></div>
+          <dl class="quick-lines">
+            <div><dt>回本价</dt><dd id="quick-break">—</dd></div>
+            <div><dt>亏损观察线</dt><dd id="quick-loss">—</dd></div>
+            <div><dt>目标收益线</dt><dd id="quick-target">—</dd></div>
+          </dl>
+          <p id="quick-plan" class="muted quick-reason">在 T+1 计划保存买入观察后显示。</p>
+        </article>
+        </div>
+      </details>
+    </section>
+
+    <div id="research" data-view="research" hidden>
+    <section class="card ai-review" id="ai-review" aria-labelledby="ai-title">
+      <div class="card-head">
+        <div><h2 id="ai-title">AI 研判</h2><p id="ai-context" class="muted">等待当前行情</p></div>
+        <span id="ai-model" class="muted"></span>
+      </div>
+      <div class="segments ai-modes" id="ai-modes" role="group" aria-label="研判类型">
+        <button type="button" data-review-mode="ivp" aria-pressed="true">基本面研判 · IVP</button>
+        <button type="button" data-review-mode="technical" aria-pressed="false">技术面研判 · 量价</button>
+      </div>
+      <div class="research-context" id="ivp-context">
+        <details>
+          <summary>IVP 研究模型与评分口径</summary>
+          <div id="ivp-models" class="ivp-models"></div>
+          <h3>可配置的研究权重</h3>
+          <ul id="ivp-principles"></ul>
+          <dl id="ivp-weights" class="model-weights"></dl>
+          <p class="muted" id="ivp-model-source"></p>
+        </details>
+        <details>
+          <summary>管理层、核心团队和沟通能力</summary>
+          <p id="ivp-team-evidence" class="muted">选择证券后读取团队资料。</p>
+          <ul id="ivp-team-sources" class="ai-evidence"></ul>
+          <form id="ivp-contact-form" class="contact-form">
+            <label for="ivp-contact">沟通人员能力记录
+              <textarea id="ivp-contact" rows="4" maxlength="1200" placeholder="日期、岗位与职责、相关项目经验、本人直接参与情况、可核验成果、利益关系和待复核问题"></textarea>
+            </label>
+            <div class="ai-actions">
+              <button class="soft" type="submit">保存到本机</button>
+              <label class="check"><input id="ivp-include-contact" type="checkbox">本次研判提交此记录</label>
+            </div>
+            <p id="ivp-contact-status" class="muted" role="status"></p>
+          </form>
+        </details>
+        <div class="industry-current">
+          <h3 id="ivp-industry-title">行业增长</h3>
+          <p id="ivp-industry-note" class="muted">选择证券后读取细分市场及来源。</p>
+          <ul id="ivp-industry-sources" class="ai-evidence"></ul>
+        </div>
+      </div>
+      <form id="ai-form" class="ai-form">
+        <details>
+          <summary>补充研判资料</summary>
+          <div class="ai-notes">
+            <label for="ai-policy-input">政策资料<textarea id="ai-policy-input" maxlength="1200" rows="2" placeholder="发布日期、链接及内容摘要"></textarea></label>
+            <label for="ai-news-input">公司公告或消息<textarea id="ai-news-input" maxlength="1200" rows="2" placeholder="发布日期、链接及内容摘要"></textarea></label>
+            <label for="ai-industry-input" id="ai-industry-field">行业数据<textarea id="ai-industry-input" maxlength="1200" rows="2" placeholder="细分市场、统计期间、同比变化及来源"></textarea></label>
+          </div>
+        </details>
+        <div class="ai-actions">
+          <button id="ai-run" type="submit" class="primary" disabled>生成基本面研判</button>
+          <span class="muted">生成时向已配置的模型提交本次研判资料。沟通记录默认留在本机。</span>
+        </div>
+        <p id="ai-feedback" class="muted" role="status"></p>
+      </form>
+      <article id="ai-report" class="ai-report" aria-label="研判结果" hidden>
+        <p class="ai-snapshot-notice" id="ai-snapshot-notice" role="status" hidden></p>
+        <section class="ai-trade-plan" id="ai-trade-plan" aria-labelledby="ai-trade-title" hidden>
+          <div class="ai-decision-head">
+            <div><span class="muted">技术面交易信号</span><h3 id="ai-trade-title"></h3></div>
+            <span class="badge" id="ai-trade-strategy" hidden></span>
+          </div>
+          <p class="muted" id="ai-trade-time"></p>
+          <dl id="ai-trade-levels" class="ai-levels" hidden>
+            <div><dt>买入触发位</dt><dd id="ai-trade-trigger"></dd></div>
+            <div><dt>限价买入区间</dt><dd id="ai-trade-limit"></dd></div>
+            <div><dt>目标卖出价</dt><dd id="ai-trade-target"></dd></div>
+            <div><dt>失效退出价</dt><dd id="ai-trade-stop"></dd></div>
+          </dl>
+          <p id="ai-trade-note"></p>
+          <p class="muted" id="ai-trade-exit"></p>
+        </section>
+        <div class="ai-decision" id="ai-decision" hidden>
+          <div class="ai-decision-head"><div><span class="muted">当前动作</span><h3 id="ai-action"></h3></div><span id="ai-conclusion" class="badge"></span></div>
+          <p id="ai-asof" class="muted"></p>
+          <dl class="ai-boundaries">
+            <div><dt>触发条件</dt><dd id="ai-trigger"></dd></div>
+            <div><dt>失效条件</dt><dd id="ai-invalidation"></dd></div>
+          </dl>
+          <dl class="ai-levels" id="ai-levels"></dl>
+          <ul class="ai-strategies" id="ai-strategies" aria-label="三套策略"></ul>
+        </div>
+        <div id="ai-technical-evidence" class="ai-tech-evidence" hidden>
+          <div class="ai-tech-cards">
+            <section class="ai-tpo-card">
+              <h3>四度空间 · TPO</h3>
+              <p id="ai-tpo-summary" class="muted"></p>
+              <ul id="ai-tpo-session-poc" class="tpo-session-poc" aria-label="上午、下午与全天 POC"></ul>
+              <div id="ai-poc-hold" class="poc-hold"><strong></strong><p></p><small></small></div>
+              <details class="tpo-method"><summary>POC 怎样计数，怎样确认站稳？</summary><div class="tpo-method-copy"></div></details>
+            </section>
+            <section><h3>行为线索与历史条件频率</h3><p id="ai-behavior-summary"></p></section>
+            <section><h3>科技与红利轮动</h3><p id="ai-rotation-summary"></p></section>
+          </div>
+          <p class="muted" id="ai-technical-snapshot"></p>
+          <details>
+            <summary>查看七个周期的已收线指标</summary>
+            <div class="table-wrap ai-tech-table">
+              <table aria-label="各周期量价与指标">
+                <thead><tr><th scope="col">周期</th><th scope="col">数据时间</th><th scope="col">量价与量能</th><th scope="col">RSI(14)</th><th scope="col">BOLL 上 / 中 / 下</th><th scope="col">BBI</th><th scope="col">K / D / J</th><th scope="col">MACD 柱</th><th scope="col">结构</th></tr></thead>
+                <tbody id="ai-period-matrix"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        <dl class="ai-findings" id="ai-technical-findings">
+          <div><dt>多周期技术结构</dt><dd id="ai-technical"></dd></div>
+          <div><dt>交易行为解读</dt><dd id="ai-technical-behavior"></dd></div>
+          <div><dt>对立风格解读</dt><dd id="ai-technical-rotation"></dd></div>
+          <div><dt>政策</dt><dd id="ai-policy"></dd></div>
+          <div><dt>公司消息</dt><dd id="ai-news"></dd></div>
+          <div><dt>下一交易日怎么复核</dt><dd id="ai-next-session"></dd></div>
+          <div><dt>风险</dt><dd id="ai-risks"></dd></div>
+        </dl>
+        <dl class="ai-findings" id="ai-ivp-findings" hidden>
+          <div><dt>企业分型、商业闭环与技术位置</dt><dd id="ai-ivp-businessModel"></dd></div>
+          <div><dt>成熟业务与现金流</dt><dd id="ai-ivp-base"></dd></div>
+          <div><dt>第二增长曲线与产业投资</dt><dd id="ai-ivp-upside"></dd></div>
+          <div><dt>管理层、团队及沟通证据</dt><dd id="ai-ivp-team"></dd></div>
+          <div><dt>行业是否增长</dt><dd id="ai-ivp-industry"></dd></div>
+          <div><dt>估值与安全边际</dt><dd id="ai-ivp-valuation"></dd></div>
+          <div><dt>风险</dt><dd id="ai-ivp-risks"></dd></div>
+          <div><dt>下一轮复核</dt><dd id="ai-ivp-nextChecks"></dd></div>
+        </dl>
+        <ul id="ai-evidence" class="ai-evidence" aria-label="已核对的资料"></ul>
+      </article>
+    </section>
+    <section class="card ivp" id="ivp" aria-labelledby="ivp-title">
+      <div class="card-head">
+        <div><h2 id="ivp-title">IVP 长期价值盯盘</h2><p class="muted" id="ivp-status" role="status">正在读取板块与价格</p></div>
+        <select id="ivp-group" aria-label="IVP 研究板块">
+          <option value="IVPWARN">价值买入预警</option>
+        </select>
+      </div>
+      <div class="table-wrap ivp-table">
+        <table aria-label="IVP 价格阈值，单位元每股">
+          <thead><tr><th scope="col">证券</th><th scope="col">分类</th><th scope="col">行业增长</th><th scope="col">报价</th><th scope="col">合理价</th><th scope="col">85%</th><th scope="col">70%</th><th scope="col">状态</th></tr></thead>
+          <tbody id="ivp-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    </div>
+
+    <div id="analysis" data-view="analysis" hidden>
+      <nav class="analysis-nav" aria-label="详细分析导航">
+        <a href="#position-analysis">中长线与浪型</a><a href="#overseas-risk">恐慌指数与外盘</a><a href="#chart">量价图表</a><a href="#direction-funds">资金买卖</a><a href="#financing">融资</a>
+        <a href="#chips">筹码</a><a href="#holders">股东</a><a href="#buy-signal">自定义策略</a><a href="#quant-strategies">量化策略</a><a href="#research">IVP 与 AI 研判</a>
+      </nav>
+    <section class="card position-analysis" id="position-analysis" aria-labelledby="position-title">
+      <div class="card-head">
+        <div><h2 id="position-title">中长线趋势与浪型</h2><p class="muted" id="position-asof"></p></div>
+        <div class="segments wave-periods" id="wave-periods" role="group" aria-label="浪型图周期">
+          <button type="button" data-wave="day" aria-pressed="false">日线</button>
+          <button type="button" data-wave="week" aria-pressed="true">周线</button>
+        </div>
+      </div>
+      <div class="position-analysis-body">
+        <p class="position-action" id="position-action" role="status"></p>
+        <p id="position-reason"></p>
+        <dl id="position-horizons" class="position-horizons" aria-label="3、6、12 个月收盘趋势"></dl>
+        <div class="wave-chart" id="wave-chart" hidden>
+          <div class="wave-legend" aria-label="图例"><span>收盘价</span><span>已确认转折之间</span><span>进行中的一浪</span><span>确认当天</span></div>
+          <canvas id="wave-canvas" role="img" aria-label="周线收盘与确认的价格浪型"></canvas>
+        </div>
+        <p class="muted" id="wave-empty"></p>
+        <p class="position-checkpoint" id="wave-checkpoint"></p>
+        <details id="wave-turns">
+          <summary>查看转折价与确认日期</summary>
+          <table class="wave-table">
+            <thead><tr><th scope="col">位置</th><th scope="col">转折日期</th><th scope="col">价格</th><th scope="col">确认日期</th></tr></thead>
+            <tbody id="wave-turn-rows"></tbody>
+          </table>
+        </details>
+        <div class="position-behavior-box">
+          <h3>下决定前自查</h3>
+          <p id="position-behavior"></p>
+          <ul>
+            <li><strong>防止追近期强势</strong> 假设价格最近没有上涨，行业增长和估值依据还足以让你继续研究吗？</li>
+            <li><strong>复核持有理由</strong> 假设现在空仓，你还会用同样的盈利和行业假设重新评估这家公司吗？</li>
+            <li><strong>减少频繁操作</strong> 这次想改变仓位，有新的公告、估值假设变化或已收周线证据吗？</li>
+          </ul>
+        </div>
+        <details class="position-papers">
+          <summary>论文与计算口径</summary>
+          <ul>
+            <li>用 63、126、252 个交易日的可比收盘变化看约 3、6、12 个月趋势。论文样本是跨资产期货与远期，本站把这个思路用于 A 股研究。<a href="https://doi.org/10.1016/j.jfineco.2011.11.003" target="_blank" rel="noopener noreferrer">Moskowitz、Ooi、Pedersen（2012）</a></li>
+            <li>转折用已收盘价格和反向幅度确认。日线 8%，周线 12%。图中的实线连已确认高低点，虚线只连到最近收盘。转折发生日和确认日分开显示。<a href="https://doi.org/10.5018/economics-ejournal.ja.2012-36" target="_blank" rel="noopener noreferrer">Aloud 等（2012）</a></li>
+            <li>比较最近两组已确认的高点和低点，显示一起抬升、一起下移或方向分化。本站采用幅度规则来找转折。<a href="https://business.columbia.edu/sites/default/files-efs/pubfiles/19268/Lo-Mamaysky_wang_foundations.pdf" target="_blank" rel="noopener noreferrer">Lo、Mamaysky、Wang（2000）</a></li>
+            <li>用中国投资者账户研究中的处置效应、过度自信和外推偏差，设计决策前的自查问题。<a href="https://doi.org/10.1002/bdm.561" target="_blank" rel="noopener noreferrer">Chen、Kim、Nofsinger、Rui（2007）</a></li>
+            <li>用已收周线和新基本面证据安排复核，减少随短时波动反复改变决定。<a href="https://faculty.haas.berkeley.edu/odean/papers%20current%20versions/individual_investor_performance_final.pdf" target="_blank" rel="noopener noreferrer">Barber、Odean（2000）</a></li>
+          </ul>
+          <p class="muted">本地除权调整以最近已收日线价格为基准。8% 与 12% 是本站首版参数，尚未在 A 股样本外验证。浪型价位用于复核结构。</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="card overseas-detail" id="overseas-risk" aria-labelledby="overseas-title">
+      <div class="card-head">
+        <div><h2 id="overseas-title">恐慌指数与外盘</h2><p class="muted" id="overseas-detail-date"></p></div>
+        <label class="check"><input id="overseas-detail-toggle" type="checkbox"> 外盘公开收盘</label>
+      </div>
+      <div class="overseas-body">
+        <p class="overseas-label" id="overseas-detail-label" role="status"></p>
+        <p id="overseas-detail-note"></p>
+        <div id="overseas-detail-advice" class="overseas-advice" hidden>
+          <strong id="overseas-detail-action" role="status"></strong>
+          <p id="overseas-detail-action-note"></p><small id="overseas-detail-action-data"></small>
+        </div>
+        <p class="vix-marker" id="overseas-detail-marker"></p>
+        <div class="overseas-table">
+          <table class="wave-table">
+            <thead><tr><th scope="col">指标</th><th scope="col">收盘</th><th scope="col">较上次</th><th scope="col">美东交易日</th><th scope="col">来源</th></tr></thead>
+            <tbody id="overseas-detail-values"></tbody>
+          </table>
+        </div>
+        <section id="vix-chart-panel" class="vix-section" aria-labelledby="vix-chart-title" hidden>
+          <h3 id="vix-chart-title">近 60 个美股交易日 VIX</h3>
+          <p class="muted vix-legend"><span>VIX 收盘</span><span>风险升温</span><span>恐慌缓解观察</span></p>
+          <canvas id="vix-history-chart" role="img" aria-label="VIX 历史收盘，带 20 点和 30 点参考线、风险升温和恐慌缓解观察标记"></canvas>
+        </section>
+        <section id="vix-study" class="vix-section" aria-labelledby="vix-study-title" hidden>
+          <h3 id="vix-study-title">不同 VIX 档位之后，通常涨还是跌？</h3>
+          <p class="muted" id="vix-study-dates"></p>
+          <div class="overseas-table">
+            <table class="wave-table">
+              <thead><tr><th scope="col">起始 VIX</th><th scope="col">标普 500 后 5 日</th><th scope="col">标普 500 后 20 日</th><th scope="col">VIX 后 5 日</th></tr></thead>
+              <tbody id="vix-study-rows"></tbody>
+            </table>
+          </div>
+          <p class="muted">收盘对收盘，按美股交易日计。窗口可重叠，样本少于 30 个时略去比例。历史频率用于对照。</p>
+        </section>
+        <details class="overseas-method">
+          <summary>在哪档考虑买入、持有或减仓</summary>
+          <ul class="overseas-action-rules">
+            <li><strong>低于 20 · 低波动</strong> A 股盘面和中长线都偏强时显示「买入候选 · 等买点」。</li>
+            <li><strong>20 至低于 30 · 波动偏高</strong> 通常进入持有观察或等待买点。若外盘出现 VIX 急升与指数同跌，按高风险复核。</li>
+            <li><strong>30 至低于 40 · 高风险</strong> 先暂停加仓，盘面与中长线均走弱时进入「卖出／减仓评估」。</li>
+            <li><strong>40 及以上 · 极度恐慌</strong> 期权市场计入了很大的波动。A 股宽基和个股仍强时标「逆势偏强 · 持有观察」。</li>
+          </ul>
+          <p>使用该次美东收盘之后的 A 股已收 5 分钟线。宽基涨至少 0.5%、个股上涨且收在成交均价上方为偏强。宽基跌至少 0.5%、个股下跌且收在成交均价下方为偏弱。40 点和宽基 0.5% 是观察台的初版阈值。</p>
+          <p>图上用「波动水平 + 美股同日涨跌」确认。VIX 达到 30 点或上涨至少 3 点，同时美股基准跌至少 1%，标「风险升温」。VIX 低于 30 点且下降至少 3 点，同时美股基准涨至少 1%，标「恐慌缓解观察」。同日可比标普 500 优先，缺失时看纳斯达克综合。参考高波动时收紧风险的研究思路。<a href="https://www.nber.org/papers/w22208" target="_blank" rel="noopener noreferrer">波动率管理研究</a></p>
+          <p>VIX 反映标普 500 期权市场对未来 30 天波动的预期。VIX 涨跌用点数，美股指数涨跌用百分比。只有 VIX 和至少一项美股指数都到达预期美东收盘日，才应用风险判断。<a href="https://www.cboe.com/tradable_products/vix/vix_historical_data/" target="_blank" rel="noopener noreferrer">Cboe VIX</a> · <a href="https://fred.stlouisfed.org/series/NASDAQCOM" target="_blank" rel="noopener noreferrer">纳斯达克综合</a> · <a href="https://fred.stlouisfed.org/series/SP500" target="_blank" rel="noopener noreferrer">标普 500</a></p>
+          <p>VIX 达到 30 点，或上升至少 3 点且当天至少一个美股指数下跌至少 1%，标为「外盘压力升高」。VIX 达到 20 点、单日上升至少 3 点或两项指数均下跌至少 1%，标为「外盘波动偏高」。日涨跌条件要求有上一美东交易日的可比收盘。以上是观察台的初版阈值，尚未回测。<a href="https://www.nyse.com/trade/hours-calendars" target="_blank" rel="noopener noreferrer">美东交易日与早收盘时间</a></p>
+        </details>
+      </div>
+    </section>
+
+    <section class="card direction" id="direction-funds" aria-labelledby="direction-title">
+      <div class="card-head">
+        <div><h2 id="direction-title">资金买卖量</h2><p class="muted" id="direction-source"></p></div>
+        <span class="muted" id="direction-asof"></span>
+      </div>
+      <p class="empty" id="direction-empty">正在读取公开分笔成交。</p>
+      <div id="direction-content" hidden>
+        <dl class="direction-metrics">
+          <div class="direction-buy"><dt>主动买入</dt><dd id="direction-buy">—</dd><small id="direction-buy-amount"></small><small id="direction-buy-compare"></small></div>
+          <div class="direction-sell"><dt>主动卖出</dt><dd id="direction-sell">—</dd><small id="direction-sell-amount"></small><small id="direction-sell-compare"></small></div>
+          <div><dt>主动买卖差</dt><dd id="direction-net">—</dd><small id="direction-net-amount"></small><small id="direction-net-compare"></small></div>
+          <div><dt>方向未标记</dt><dd id="direction-other">—</dd><small id="direction-other-amount"></small><small id="direction-other-compare"></small></div>
+        </dl>
+        <p class="muted direction-note" id="direction-compare"></p>
+        <details class="direction-detail" id="direction-detail">
+          <summary>查看 5 分钟买卖标记 · 红买、绿卖</summary>
+          <div class="direction-interval">
+            <label for="direction-slot">区间结束</label>
+            <select id="direction-slot"></select>
+            <span class="muted" id="direction-slot-readout"></span>
+          </div>
+          <div class="chart-pane direction-chart"><canvas id="direction-chart" role="img" aria-label="5 分钟主动买卖量，红柱向上为主动买入，绿柱向下为主动卖出。右轴单位为股。"></canvas></div>
+        </details>
+        <p class="muted direction-note" id="direction-method"></p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="card chart-card" id="chart" aria-labelledby="chart-title">
+        <div class="card-head chart-head">
+          <div>
+            <h2 id="chart-title">K 线与量价</h2>
+            <p class="muted" id="chart-source">日线</p>
+          </div>
+          <div class="chart-tools">
+            <label class="check"><input id="overlay-bbi" type="checkbox" checked> BBI</label>
+            <label class="check"><input id="overlay-boll" type="checkbox" checked> BOLL</label>
+            <label class="check"><input id="overlay-strategies" type="checkbox" checked> 策略标记</label>
+            <label class="sr-only" for="window">显示根数</label>
+            <select id="window"><option value="60">60 根</option><option value="100" selected>100 根</option><option value="200">200 根</option></select>
+          </div>
+        </div>
+        <div class="cross-details" id="cross-details" aria-live="off">将鼠标移到图表查看单根 K 线。</div>
+        <div class="chart-strategies" id="chart-strategies" aria-label="图上策略标记"></div>
+        <div class="chart-pane chart-price"><canvas id="price-chart" aria-label="K 线，叠加技术指标与策略标记" role="img"></canvas></div>
+        <div class="strip">
+          <header><h3>VOL</h3><div class="legend" id="vol-legend"></div></header>
+          <div class="chart-pane chart-small"><canvas id="vol-chart" aria-label="成交量和均量线" role="img"></canvas></div>
+        </div>
+        <div class="strip">
+          <header><h3>MACD <span>12 · 26 · 9</span></h3><div class="legend" id="macd-legend"></div></header>
+          <div class="chart-pane chart-small"><canvas id="macd-chart" aria-label="MACD 柱，DIF 与 DEA 线" role="img"></canvas></div>
+        </div>
+        <div class="strip">
+          <header><h3>KDJ <span>9 · 3 · 3</span></h3><div class="legend" id="kdj-legend"></div></header>
+          <div class="chart-pane chart-small last-chart"><canvas id="kdj-chart" aria-label="KDJ 随机指标" role="img"></canvas></div>
+        </div>
+      </section>
+
+      <aside class="side" aria-label="TPO 与条件观察">
+        <section class="card profile-card" id="four-degree" aria-labelledby="profile-title">
+          <div class="card-head">
+            <div><h2 id="profile-title">四度空间 · TPO</h2><p id="tpo-caption" class="muted">按时段统计价位</p></div>
+            <div class="profile-tools">
+              <label class="sr-only" for="tpo-date">剖面日期</label>
+              <select id="tpo-date" disabled><option value="">暂无数据</option></select>
+              <label class="sr-only" for="tpo-block">时段长度</label>
+              <select id="tpo-block"><option value="15">15分</option><option value="30" selected>30分</option><option value="60">60分</option></select>
+            </div>
+          </div>
+          <div class="profile-levels"><div>价值区上沿 VAH<strong id="vah">—</strong></div><div>全天 POC<strong id="poc">—</strong></div><div>价值区下沿 VAL<strong id="val">—</strong></div></div>
+          <ul id="tpo-session-poc" class="tpo-session-poc" aria-label="上午、下午与全天 POC"></ul>
+          <div id="tpo-poc-hold" class="poc-hold"><strong></strong><p></p><small></small></div>
+          <details class="tpo-method"><summary>POC 怎样计数，怎样确认站稳？</summary><div class="tpo-method-copy"></div></details>
+          <template id="tpo-method-copy">
+            <p><strong>一个时段怎样记一次。</strong>选 30 分钟时，A 代表 09:30–10:00，B 代表 10:00–10:30。时段内任一根已收 5 分钟线的高低区间覆盖某个价档，就给该档记 1 次。同一时段覆盖多次仍记 1 次。午休跳过。</p>
+            <p><strong>POC 代表什么。</strong>设 64.40–64.50 元在早盘四个半小时时段都被覆盖，就记 4 次。另一档只覆盖一个时段，即使那段成交量很大，也只记 1 次。覆盖时段最多的价档取中间价显示为 POC。覆盖 4/4 个时段表示有成交数据的 4 段都覆盖了该价档。按价格比较成交量，需另看按价成交量分布。</p>
+            <p><strong>站稳怎样判断。</strong>用最近两根已收 5 分钟线出现前的全天 POC 价档上沿作参考。同一上午或下午连续两根收盘都高于该上沿，最后一根最低价回到上沿上方 0.5% 以内且守住上沿，才标为站稳。价差过大时显示「已在上方，待回踩」。买入信号还要复核当前报价、策略、买入区间与风险空间。</p>
+          </template>
+          <div id="tpo-profile" class="distribution tpo" role="group" aria-label="TPO 价位分布"><p class="empty">正在加载分钟线。</p></div>
+          <p id="tpo-note" class="footnote"></p>
+        </section>
+        <section class="card" id="decision-observations">
+          <div class="card-head"><div><h2>分析摘要</h2><p id="decision-scope" class="muted">量价 · 趋势 · 融资 · 筹码</p></div><a class="text-link" href="#buy-signal">查看买入信号 ↓</a></div>
+          <ul class="observations" id="observations"><li class="muted">等待行情数据。</li></ul>
+        </section>
+      </aside>
+    </div>
+
+    <div class="lower">
+      <section class="card finance" id="financing" aria-labelledby="finance-title">
+        <div class="card-head"><div><h2 id="finance-title">融资买入</h2><p id="finance-note" class="muted">个股每日披露</p></div><a class="text-link" id="finance-link" href="https://data.eastmoney.com/rzrq/detail/SH.html" rel="noreferrer" target="_blank">查看来源 ↗</a></div>
+        <div id="finance-content" hidden>
+          <div class="finance-stats">
+            <div><span>融资买入</span><strong id="finance-buy">—</strong><small id="finance-buy-prev"></small><small id="finance-buy-change"></small></div>
+            <div><span>融资偿还</span><strong id="finance-repay">—</strong><small id="finance-repay-prev"></small><small id="finance-repay-change"></small></div>
+            <div><span>融资净买入</span><strong id="finance-net">—</strong><small id="finance-net-prev"></small><small id="finance-net-change"></small></div>
+            <div><span>融资余额</span><strong id="finance-balance">—</strong><small id="finance-balance-prev"></small><small id="finance-balance-change"></small></div>
+          </div>
+          <div class="finance-meta muted"><span id="finance-share"></span><span id="finance-net5"></span></div>
+          <div class="finance-chart-title"><h3>近 20 个披露日净买入</h3><span class="muted">元</span></div>
+          <div class="chart-pane finance-chart"><canvas id="finance-chart" aria-label="融资每日净买入，红柱为正值，绿柱为负值" role="img"></canvas></div>
+          <div class="table-wrap">
+            <table><thead><tr><th scope="col">交易日期</th><th scope="col">买入</th><th scope="col">偿还</th><th scope="col">净买入</th><th scope="col">余额</th><th scope="col">买入 / 成交额</th></tr></thead><tbody id="finance-table"></tbody></table>
+          </div>
+          <button class="soft table-toggle" type="button" id="finance-more" aria-expanded="false">查看全部披露日</button>
+        </div>
+        <p id="finance-empty" class="empty">正在加载融资披露。</p>
+      </section>
+
+      <section class="card" id="chips" aria-labelledby="chips-title">
+        <div class="card-head"><div><h2 id="chips-title">筹码成本</h2><p id="chip-note" class="muted">按日线换手率估算</p></div><span class="badge">模型估算</span></div>
+        <div id="chip-content" hidden>
+          <div class="chip-metrics">
+            <div><span>成本峰</span><strong id="chip-peak">—</strong></div>
+            <div><span>中位成本</span><strong id="chip-median">—</strong></div>
+            <div><span>现价下方</span><strong id="chip-below">—</strong></div>
+          </div>
+          <div class="chip-ranges"><span id="chip70"></span><span id="chip90"></span></div>
+          <div class="chip-key"><span><i class="chip-key-below"></i>现价下方</span><span><i class="chip-key-above"></i>现价上方</span><span id="chip-reference"></span></div>
+          <div id="chip-profile" class="distribution chips" role="group" aria-label="按价位显示估算筹码占比"></div>
+          <p id="chip-quality" class="footnote"></p>
+        </div>
+        <p id="chip-empty" class="empty">正在加载换手率。</p>
+        <p class="chip-ranges"><a class="text-link" href="#holders">查股东与机构持股 ↓</a></p>
+      </section>
+    </div>
+    <section class="card ownership" id="holders" aria-labelledby="ownership-title">
+      <div class="card-head">
+        <div><h2 id="ownership-title">股东与机构持股</h2><p class="muted">按公开披露的截止日核对持有人结构</p></div>
+        <a class="text-link" id="ownership-link" href="https://www.cninfo.com.cn/" rel="noreferrer" target="_blank" hidden>查公司公告 ↗</a>
+      </div>
+      <p class="empty" id="ownership-empty">正在读取公开股东资料。</p>
+      <section class="ownership-monthly" id="holder-monthly" aria-labelledby="ownership-monthly-title" hidden>
+        <h3 id="ownership-monthly-title">股东户数较上月</h3>
+        <dl class="ownership-metrics">
+          <div><dt id="ownership-month-current-title">本月</dt><dd><strong id="ownership-month-current">—</strong><small id="ownership-month-current-date"></small></dd></div>
+          <div><dt id="ownership-month-previous-title">上月</dt><dd><strong id="ownership-month-previous">—</strong><small id="ownership-month-previous-date"></small></dd></div>
+          <div><dt>较上月变化</dt><dd><strong id="ownership-month-change">—</strong><small id="ownership-month-change-note"></small></dd></div>
+        </dl>
+        <p class="muted ownership-note">月份按统计截止日归属，每月取已披露的最新一笔。</p>
+      </section>
+      <div id="ownership-content" hidden>
+        <dl class="ownership-metrics">
+          <div><dt>股东户数</dt><dd><strong id="ownership-accounts">—</strong><small id="ownership-accounts-date"></small><small id="ownership-accounts-change"></small></dd></div>
+          <div><dt>前十大持股占流通股本</dt><dd><strong id="ownership-top">—</strong><small id="ownership-top-date"></small><small id="ownership-top-change"></small></dd></div>
+          <div><dt>名单内可识别的机构和产品</dt><dd><strong id="ownership-institutions">—</strong><small id="ownership-institutions-note"></small></dd></div>
+        </dl>
+        <p class="ownership-note ownership-relations" id="ownership-relations" hidden></p>
+        <details class="ownership-list" id="ownership-list" hidden>
+          <summary>查看前十大流通股东名单</summary>
+          <div class="table-wrap">
+            <table class="ownership-table"><thead><tr><th scope="col">持有人</th><th scope="col">类型与股份</th><th scope="col">流通股数</th><th scope="col">占流通股本</th><th scope="col">较上期占比</th></tr></thead><tbody id="ownership-rows"></tbody></table>
+          </div>
+        </details>
+        <p class="muted ownership-note" id="ownership-source"></p>
+        <p class="muted ownership-note">股东户数沿用来源的股类口径。机构和产品按基金、资管、保险等明确类型统计。名单反映各截止日的共同持有情况，散户占比和交易协同需另有证据。</p>
+      </div>
+    </section>
+    <details class="sources">
+      <summary>数据来源与指标口径</summary>
+      <div class="source-grid">
+        <dl id="source-list"></dl>
+        <div class="method">
+          <p>日、周、月线的复权状态见图表。分钟线保持实际成交价格。BOLL 使用 20 根收盘均值与 2 倍样本标准差，BBI 使用 3/6/12/24 根均线。正在形成的 K 线数值随行情更新，量价判断使用已结束的 K 线。</p>
+          <p>TPO 按已收 5 分钟线的高低价估算价档覆盖次数。价档在一个时段内最多记一次。70% 价值区从 POC 向相邻价档扩展。</p>
+          <p>筹码模型用前复权日线，按当日换手率替换旧成本，并在当日价格区间分配新成本。缺少日线换手率时，按当日成交量和当时已上市流通 A 股股数估算。现价下方是估算成本低于现价的比例。</p>
+          <p>资金对比在盘中使用两天都已结束的相同时段，收盘后使用两天的全天成交额和成交量。融资按最近两个已披露的交易日比较。融资买入占比按同日成交额计算，缺少日线成交额时合计当日完整的 5 分钟成交额。</p>
+        </div>
+      </div>
+    </details>
+    <section class="card signal" id="buy-signal" aria-labelledby="signal-title">
+      <div class="card-head signal-head">
+        <div><h2 id="signal-title">自定义买入观察</h2><p id="signal-asof" class="muted">技术指标跟随图表周期</p></div>
+        <span id="signal-status" class="signal-status" role="status">等待行情数据</span>
+      </div>
+      <p id="signal-empty" class="empty" hidden></p>
+      <div id="signal-content" hidden>
+        <div class="signal-grid">
+          <div class="signal-cell" id="signal-tape">
+            <h3>量价同升</h3><strong id="signal-tape-value">—</strong><small id="signal-tape-note"></small>
+          </div>
+          <div class="signal-cell" id="signal-trend">
+            <h3 id="signal-trend-threshold">技术指标</h3><strong id="signal-trend-value">—</strong>
+            <small id="signal-trend-bars"></small>
+            <ul class="signal-indicators" id="signal-indicators" aria-label="各项技术指标状态"></ul>
+          </div>
+          <div class="signal-cell" id="signal-bond">
+            <h3>债市代理下跌</h3><strong id="signal-bond-value">—</strong><small id="signal-bond-note"></small>
+          </div>
+          <div class="signal-cell" id="signal-bank">
+            <h3>银行板块代理下跌</h3><strong id="signal-bank-value">—</strong><small id="signal-bank-note"></small>
+          </div>
+        </div>
+        <p class="signal-note signal-reason" id="signal-reason" hidden></p>
+        <p class="muted signal-note" id="signal-history"></p>
+        <details class="signal-method">
+          <summary>查看判断口径和行情源</summary>
+          <p>量价同升要求个股高于上一交易日收盘价，且累计成交量高于上一交易日同时段。两只 ETF 以同一根 5 分钟线收盘价对比上一交易日收盘价。</p>
+          <p>技术指标跟随顶部所选周期，比较本次观察时点已收线的最近两根 K 线。KDJ 看 K 与 D 同升，MACD 看柱值抬升，BBI 看数值抬升，BOLL 看中轨抬升。</p>
+          <p id="signal-source"></p>
+          <p>历史按每个交易日首次满足条件且还有下一根 5 分钟 K 线的时点统计，以次根 K 线收盘估算买入价，按前复权日线计算次日开盘和收盘毛收益。短期分时样本用于复核。</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="card" id="quant-strategies" aria-labelledby="quant-strategies-title">
+      <div class="card-head"><div><h2 id="quant-strategies-title">量化策略判断依据</h2><p class="muted" id="quant-strategies-asof">五分钟线 · 初版阈值待回测</p></div></div>
+      <div id="quant-strategies-details" class="quant-details"></div>
+    </section>
+    </div>
+
+    <section class="card overnight" id="overnight" data-view="overnight" aria-labelledby="overnight-title" hidden>
+      <div class="card-head">
+        <div><h2 id="overnight-title">T+1 买入与次日观察</h2><p id="overnight-date" class="muted">普通 A 股当日买入，最早下一交易日可卖。</p></div>
+        <a class="text-link" href="#decision-observations">查看盘面依据 ↑</a>
+      </div>
+      <p id="overnight-unavailable" class="empty">等待行情数据。</p>
+      <div id="overnight-content" class="overnight-grid" hidden>
+        <div class="overnight-pane">
+          <h3>买入前设定价格线</h3>
+          <p id="overnight-tape" class="muted overnight-note"></p>
+          <form id="overnight-form" autocomplete="off">
+            <div class="overnight-fields">
+              <label>买入价 / 元<input id="overnight-entry" type="number" inputmode="decimal" min="0.01" step="0.01" aria-describedby="overnight-entry-note"></label>
+              <label>双边总费用 / %<input id="overnight-cost" type="number" inputmode="decimal" min="0" step="0.01" value="0.20" required aria-describedby="overnight-entry-note"></label>
+              <label>亏损观察阈值 / %<input id="overnight-loss" type="number" inputmode="decimal" min="0.01" step="0.01" value="2.00" required></label>
+              <label>目标净收益 / %<input id="overnight-target" type="number" inputmode="decimal" min="0.01" step="0.01" value="3.00" required></label>
+            </div>
+            <p class="muted overnight-note" id="overnight-entry-note">买入价留空时用最新报价。费用按买入金额估算，默认值可改。</p>
+            <dl class="overnight-prices">
+              <div><dt>回本价</dt><dd id="overnight-break">—</dd></div>
+              <div><dt>亏损观察线</dt><dd id="overnight-loss-price">—</dd></div>
+              <div><dt>目标收益线</dt><dd id="overnight-target-price">—</dd></div>
+            </dl>
+            <div class="overnight-actions">
+              <button class="primary" id="overnight-save" type="submit" disabled>保存今日买入观察</button>
+              <button class="soft" id="overnight-clear" type="button" hidden>删除记录</button>
+            </div>
+          </form>
+          <p id="overnight-plan" class="overnight-plan">记录保存在当前浏览器。</p>
+          <p id="overnight-plan-lines" class="muted"></p>
+          <p id="overnight-feedback" class="muted" role="status"></p>
+        </div>
+        <div class="overnight-pane overnight-model">
+          <h3>下一交易日历史推演</h3>
+          <p id="overnight-basis" class="muted overnight-note"></p>
+          <div class="overnight-assumption" id="overnight-assumption" hidden>
+            <label>假设当日收盘价 / 元<input id="overnight-close-assumption" type="number" inputmode="decimal" min="0.01" step="0.01" aria-describedby="overnight-assumption-note"></label>
+            <p id="overnight-assumption-note" class="muted">留空用最新报价。盘中涨跌未进入样本筛选，可调低收盘假设来测算回落。</p>
+          </div>
+          <div id="overnight-estimates" hidden>
+            <div class="overnight-opening"><span>次日开盘 · 历史中间 50%</span><strong id="overnight-open">—</strong><small id="overnight-open-net"></small></div>
+            <dl class="overnight-prices overnight-stats">
+              <div><dt>收盘覆盖费用</dt><dd id="overnight-cover">—</dd><small id="overnight-cover-n"></small></div>
+              <div><dt>低点触亏损线</dt><dd id="overnight-touch">—</dd><small id="overnight-touch-n"></small></div>
+              <div><dt>收盘达目标</dt><dd id="overnight-hit">—</dd><small id="overnight-hit-n"></small></div>
+            </dl>
+            <p id="overnight-skill" class="overnight-skill"></p>
+            <details class="overnight-method">
+              <summary>查看样本与检验方法</summary>
+              <p id="overnight-source"></p>
+              <p>以历史相邻可核实交易日计算，纳入周五至周一，跳过有工作日缺口的配对。盘中仍按开盘条件筛选，盘中涨跌未进入筛选。次日变动相对历史买入日收盘计算，并应用于假设收盘价或已完成的收盘价。</p>
+              <p>逐日检验只使用预测时已知结果，预测事件为次日收盘高于买入日收盘。基线使用同一批可用历史中的无条件频率，概率误差越低越好。</p>
+            </details>
+          </div>
+          <p class="muted overnight-note overnight-risk">频率来自历史样本。跳空、跌停、停牌和除权可改变实际结果，触价时也可能无法成交。</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>中国标准时间 UTC+8 <span>·</span> <span id="last-check">等待行情</span></footer>
+  </main>
+</body>
+</html>
