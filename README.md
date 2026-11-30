@@ -11,6 +11,27 @@
 - **恐慌指数与外盘**可开启公开收盘数据，结合 VIX、标普 500、纳斯达克综合与 A 股盘面给出风险提示。
 - **IVP 与 AI 研判**支持本地研究配置及可选模型服务。程序提供观察与复核提示，交易由使用者决定。
 
+## 页面预览
+
+所有截图均使用合成演示数据。
+
+### 中长线决策
+
+![股票报价、中长线判断与外盘联判](docs/screenshots/01-decision.png)
+
+### 中长线趋势与浪型
+
+![周线浪型、已确认转折和进行中的一浪](docs/screenshots/02-trend-waves.png)
+
+### K 线与四度空间
+
+![K 线、策略标记与上午、下午及全天 POC](docs/screenshots/03-price-and-tpo.png)
+
+### 恐慌指数与外盘
+
+![VIX 走势、风险档位和分档统计](docs/screenshots/04-overseas-risk.png)
+
+
 ## 快速启动
 
 需要 Windows、Python 3.10 或以上。通达信安装目录可用环境变量指定。默认路径为 `C:\new_tdx`。
